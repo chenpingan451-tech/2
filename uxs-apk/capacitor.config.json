@@ -1,0 +1,7 @@
+{
+  "appId": "com.uxs.app",
+  "appName": "uxs",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": true }
+}
