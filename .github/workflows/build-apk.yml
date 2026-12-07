@@ -11,6 +11,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: locate & normalize layout
+        run: |
+          set -x
+          echo "== repo root =="; ls -la
+          echo "== package.json candidates =="
+          find . -maxdepth 5 -name package.json -not -path './node_modules/*' -not -path './android/*'
+          PROJ=$(find . -maxdepth 5 -name package.json -not -path './node_modules/*' -not -path './android/*' | head -n1)
+          if [ -z "$PROJ" ]; then echo "::error::package.json not found anywhere in repo"; exit 1; fi
+          D=$(dirname "$PROJ")
+          echo "project_dir=$D"
+          if [ "$D" != "." ]; then
+            shopt -s dotglob
+            for f in "$D"/*; do
+              base=$(basename "$f")
+              if [ -e "./$base" ]; then
+                echo "skip(exists): $base"
+              else
+                mv "$f" . && echo "moved: $base"
+              fi
+            done
+            shopt -u dotglob
+          fi
+          echo "== root after normalize =="; ls -la
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -32,10 +56,11 @@ jobs:
         timeout-minutes: 10
         run: |
           set -x
-          EXE=$(ls *.exe | head -n1); echo "exe=$EXE  size=$(stat -c%s "$EXE")"
+          EXE=$(find . -maxdepth 4 -name '*.exe' -not -path './extract/*' | head -n1)
+          if [ -z "$EXE" ]; then echo "::error::no .exe in repo"; find . -maxdepth 3 -type f | head -40; exit 1; fi
+          echo "exe=$EXE  size=$(stat -c%s "$EXE")"
           ZIPBIN=$(command -v 7z || command -v 7za || command -v 7zr || true)
           if [ -z "$ZIPBIN" ]; then
-            echo "== 7z 缺失，拉静态版 =="
             curl -fsSL --max-time 90 -o /tmp/7z.tar.xz https://www.7-zip.org/a/7z2408-linux-x64.tar.xz
             mkdir -p /tmp/7z && tar -xf /tmp/7z.tar.xz -C /tmp/7z && ZIPBIN=/tmp/7z/7zz
           fi
